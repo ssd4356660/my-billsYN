@@ -1,0 +1,2472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>牛逼牛逼牛逼 - 进销存版</title>
+    <!-- 引入 Tailwind CSS 用于样式 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 html2canvas 用于生成图片 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- 引入 React 和 Babel -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        body {
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 移除 Chrome, Safari, Edge, Opera 的数字输入框箭头 */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        /* 移除 Firefox 的数字输入框箭头 */
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        .print-header {
+            display: none;
+        }
+
+        /* Toast 动画 */
+        @keyframes slideUp {
+            from {
+                transform: translate(-50%, 100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translate(-50%, 0);
+                opacity: 1;
+            }
+        }
+
+        .toast-enter {
+            animation: slideUp 0.3s ease-out forwards;
+        }
+
+        /* 详情折叠动画 */
+        details>summary {
+            list-style: none;
+        }
+
+        details>summary::-webkit-details-marker {
+            display: none;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50 text-gray-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // --- 图标组件 ---
+        const IconWrapper = ({ children, size = 24, className = "", onClick }) => (
+            <svg onClick={onClick} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={onClick ? { cursor: 'pointer' } : {}}>{children}</svg>
+        );
+        const Calculator = (p) => <IconWrapper {...p}><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="14"></line><line x1="16" y1="18" x2="16" y2="18"></line><line x1="12" y1="18" x2="12" y2="18"></line><line x1="8" y1="18" x2="8" y2="18"></line><line x1="8" y1="14" x2="8" y2="14"></line><line x1="12" y1="14" x2="12" y2="14"></line><line x1="12" y1="10" x2="12" y2="10"></line></IconWrapper>;
+        const HistoryIcon = (p) => <IconWrapper {...p}><path d="M3 3v5h5" /><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8" /><path d="M12 7v5l4 2" /></IconWrapper>;
+        const Plus = (p) => <IconWrapper {...p}><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></IconWrapper>;
+        const FileText = (p) => <IconWrapper {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></IconWrapper>;
+        const Search = (p) => <IconWrapper {...p}><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></IconWrapper>;
+        const Check = (p) => <IconWrapper {...p}><polyline points="20 6 9 17 4 12"></polyline></IconWrapper>;
+        const ArrowRight = (p) => <IconWrapper {...p}><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></IconWrapper>;
+        const X = (p) => <IconWrapper {...p}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></IconWrapper>;
+        const AlertCircle = (p) => <IconWrapper {...p}><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></IconWrapper>;
+        const Trash2 = (p) => <IconWrapper {...p}><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></IconWrapper>;
+        const Save = (p) => <IconWrapper {...p}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></IconWrapper>;
+        const List = (p) => <IconWrapper {...p}><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></IconWrapper>;
+        const ImageIcon = (p) => <IconWrapper {...p}><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></IconWrapper>;
+        const Copy = (p) => <IconWrapper {...p}><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></IconWrapper>;
+        const Folder = (p) => <IconWrapper {...p}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></IconWrapper>;
+        const ChevronDown = (p) => <IconWrapper {...p}><polyline points="6 9 12 15 18 9"></polyline></IconWrapper>;
+        const ChevronRight = (p) => <IconWrapper {...p}><polyline points="9 18 15 12 9 6"></polyline></IconWrapper>;
+        const BarChart = (p) => <IconWrapper {...p}><line x1="12" y1="20" x2="12" y2="10"></line><line x1="18" y1="20" x2="18" y2="4"></line><line x1="6" y1="20" x2="6" y2="16"></line></IconWrapper>;
+        const Archive = (p) => <IconWrapper {...p}><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></IconWrapper>;
+        const Edit2 = (p) => <IconWrapper {...p}><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></IconWrapper>;
+        const RefreshCw = (p) => <IconWrapper {...p}><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></IconWrapper>;
+        const FileClock = (p) => <IconWrapper {...p}><path d="M16 2v4a2 2 0 0 0 2 2h4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /><circle cx="12" cy="12" r="4" /><polyline points="12 10 12 12 14 14" /></IconWrapper>;
+        const Database = (p) => <IconWrapper {...p}><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></IconWrapper>;
+        const CloudDownload = (p) => <IconWrapper {...p}><path d="M8 17l4 4 4-4m-4-5v9"></path><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"></path></IconWrapper>;
+        const CloudUpload = (p) => <IconWrapper {...p}><path d="M16 16l-4-4-4 4m4-1v9"></path><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"></path></IconWrapper>;
+        const Share2 = (p) => <IconWrapper {...p}><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></IconWrapper>;
+
+        // --- 辅助函数：获取本地日期 ---
+        const getLocalDateStr = () => {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        };
+
+        const getLocalMonthStr = () => {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            return `${year}-${month}`;
+        };
+
+        // --- 逻辑部分 ---
+
+        const calculateMatchScore = (input, target) => {
+            if (!input || !target) return 0;
+            const cleanInput = input.toLowerCase().trim();
+            const cleanTarget = target.toLowerCase().trim();
+
+            if (cleanInput === cleanTarget) return 100;
+
+            // 分词逻辑：将输入拆分为中文块、英文块、数字块
+            const tokenize = (str) => {
+                return str.match(/[\u4e00-\u9fa5]+|[a-zA-Z]+|\d+(\.\d+)?/g) || [];
+            };
+
+            const inputTokens = tokenize(cleanInput);
+            const targetTokens = tokenize(cleanTarget);
+
+            if (inputTokens.length === 0) return 0;
+
+            let matchCount = 0;
+            let numericMismatch = false;
+
+            inputTokens.forEach(token => {
+                // 如果是数字，必须在目标中精准存在（防止 50ml 匹配到 100ml）
+                if (/^\d+(\.\d+)?$/.test(token)) {
+                    // 使用正则边界确保数字匹配准确，或者简单的 includes (依赖于 targetTokens 包含该数字)
+                    const targetHasNumber = targetTokens.includes(token);
+                    if (targetHasNumber) {
+                        matchCount += 1.5; // 数字匹配权重更高
+                    } else {
+                        numericMismatch = true; // 数字不匹配，降权或判定不匹配
+                    }
+                } else {
+                    if (cleanTarget.includes(token)) {
+                        matchCount += 1;
+                    }
+                }
+            });
+
+            if (numericMismatch) return 0;
+
+            const score = (matchCount / inputTokens.length) * 100;
+
+            // 额外加分：顺序匹配
+            let lastIdx = -1;
+            let sequentialMatches = 0;
+            inputTokens.forEach(token => {
+                const idx = cleanTarget.indexOf(token, lastIdx + 1);
+                if (idx > lastIdx) {
+                    sequentialMatches++;
+                    lastIdx = idx;
+                }
+            });
+
+            const orderBonus = (sequentialMatches / inputTokens.length) * 10;
+
+            // 长度惩罚：输入太短而目标太长（防止 搜索"水" 匹配到所有含"水"的产品）
+            const lengthRatio = Math.min(cleanInput.length / cleanTarget.length, 1);
+            const finalScore = (score + orderBonus) * (0.8 + 0.2 * lengthRatio);
+
+            return Math.min(finalScore, 99); // 非完全一致最高 99
+        };
+
+        const INITIAL_HISTORY = [
+            { id: '1', name: '红富士苹果', price: 8.5, category: '水果' },
+            { id: '2', name: '香蕉', price: 3.2, category: '水果' },
+            { id: '3', name: '全脂牛奶 1L', price: 12.0, category: '饮品' },
+            { id: '4', name: '可口可乐 330ml', price: 3.0, category: '饮品' },
+            { id: '5', name: 'A4 打印纸', price: 25.0, category: '办公' },
+        ];
+
+        function SmartBillCalculator() {
+            // --- 多库管理状态 ---
+            const [libraries, setLibraries] = useState(() => {
+                const savedLibs = localStorage.getItem('bill_libraries');
+                if (savedLibs) {
+                    return JSON.parse(savedLibs);
+                } else {
+                    const oldHistory = localStorage.getItem('product_history');
+                    const initialData = oldHistory ? JSON.parse(oldHistory) : INITIAL_HISTORY;
+                    return [{ id: 'default', name: '默认价格库', data: initialData }];
+                }
+            });
+            const [currentLibId, setCurrentLibId] = useState(() => {
+                return localStorage.getItem('current_lib_id') || 'default';
+            });
+            const [isCreatingLib, setIsCreatingLib] = useState(false);
+            const [newLibName, setNewLibName] = useState('');
+
+            // --- 提示 (Toast) 状态 ---
+            const [toast, setToast] = useState(null);
+
+            // --- 记账归档(Transactions)状态 ---
+            const [transactions, setTransactions] = useState(() => {
+                const savedTrans = localStorage.getItem('bill_transactions');
+                return savedTrans ? JSON.parse(savedTrans) : [];
+            });
+
+            // --- 派生状态 ---
+            const history = useMemo(() => {
+                const lib = libraries.find(l => l.id === currentLibId);
+                return lib ? lib.data : [];
+            }, [libraries, currentLibId]);
+
+            const currentLibName = libraries.find(l => l.id === currentLibId)?.name || '未知客户';
+
+            // --- Toast 辅助函数 ---
+            const showToastMsg = (msg) => {
+                setToast(msg);
+                setTimeout(() => setToast(null), 3000);
+            };
+
+            // --- 核心方法 ---
+            const setHistory = (action) => {
+                setLibraries(prevLibs => {
+                    return prevLibs.map(lib => {
+                        // 关键：严格匹配 ID，确保不串库
+                        if (lib.id === currentLibId) {
+                            const newData = typeof action === 'function' ? action(lib.data) : action;
+                            return { ...lib, data: newData };
+                        }
+                        return lib;
+                    });
+                });
+            };
+
+            const [billItems, setBillItems] = useState([]);
+            // 修复: 使用本地时间初始化账单日期
+            const [billDate, setBillDate] = useState(getLocalDateStr());
+
+            const [showHistoryModal, setShowHistoryModal] = useState(false);
+            const [showStatsModal, setShowStatsModal] = useState(false); // 统计弹窗
+            const [showBillHistoryModal, setShowBillHistoryModal] = useState(false); // 历史账单查询弹窗
+            const [showDraftCenter, setShowDraftCenter] = useState(false); // 草稿箱弹窗
+            const [showDataCenter, setShowDataCenter] = useState(false); // 数据中心弹窗
+            const [showClearConfirm, setShowClearConfirm] = useState(false);
+
+            // --- 云端同步状态 (NEW) ---
+            const [supabaseUrl, setSupabaseUrl] = useState(() => localStorage.getItem('bill_supabase_url') || '');
+            const [supabaseKey, setSupabaseKey] = useState(() => localStorage.getItem('bill_supabase_key') || '');
+            const [isSyncEnabled, setIsSyncEnabled] = useState(() => localStorage.getItem('bill_sync_enabled') === 'true');
+            const [syncStatus, setSyncStatus] = useState('idle'); // idle, syncing, success, error
+            const [lastSyncTime, setLastSyncTime] = useState(() => localStorage.getItem('bill_last_sync_time') || '');
+
+            const [isBulkMode, setIsBulkMode] = useState(false);
+            const [bulkText, setBulkText] = useState('');
+            const [parsedItems, setParsedItems] = useState([]);
+            const [showParsedPreview, setShowParsedPreview] = useState(false);
+
+            const [isHistoryBulkMode, setIsHistoryBulkMode] = useState(false);
+            const [historyBulkText, setHistoryBulkText] = useState('');
+            const [historyParsedItems, setHistoryParsedItems] = useState([]);
+            const [showHistoryParsedPreview, setShowHistoryParsedPreview] = useState(false);
+
+            const [currentName, setCurrentName] = useState('');
+            const [currentQuantity, setCurrentQuantity] = useState('');
+            const [currentPrice, setCurrentPrice] = useState('');
+            const [showSuggestions, setShowSuggestions] = useState(false);
+            const [highlightedIndex, setHighlightedIndex] = useState(-1);
+
+            // 新增：加载保护锁，防止初始化时因状态未同步而误擦除草稿
+            const [isDataLoaded, setIsDataLoaded] = useState(false);
+
+            const [newHistoryName, setNewHistoryName] = useState('');
+            const [newHistoryPrice, setNewHistoryPrice] = useState('');
+
+            // 【核心】智能学习：记录原始行到解析结果的映射
+            const [learnedPatterns, setLearnedPatterns] = useState(() => {
+                const saved = localStorage.getItem('bill_learned_patterns');
+                return saved ? JSON.parse(saved) : {};
+            });
+
+            // 持久化学习到的模式
+            useEffect(() => {
+                localStorage.setItem('bill_learned_patterns', JSON.stringify(learnedPatterns));
+            }, [learnedPatterns]);
+
+            // 搜索与编辑状态
+            const [historySearchTerm, setHistorySearchTerm] = useState('');
+            const [editingHistoryId, setEditingHistoryId] = useState(null);
+            const [editingHistoryPrice, setEditingHistoryPrice] = useState('');
+
+            // 统计筛选月份 (修复: 使用本地月份)
+            const [statsMonth, setStatsMonth] = useState(getLocalMonthStr());
+
+            // 历史账单筛选 (修复: 使用本地月份)
+            const [historyFilterLibId, setHistoryFilterLibId] = useState('all');
+            const [historyFilterMonth, setHistoryFilterMonth] = useState(getLocalMonthStr());
+
+            const inputRef = useRef(null);
+            const dropdownRef = useRef(null);
+            const billRef = useRef(null);
+            const lastLoadedLibIdRef = useRef(currentLibId);
+
+            // --- 持久化与草稿功能 ---
+            useEffect(() => {
+                localStorage.setItem('bill_libraries', JSON.stringify(libraries));
+                localStorage.setItem('current_lib_id', currentLibId);
+            }, [libraries, currentLibId]);
+
+            useEffect(() => {
+                localStorage.setItem('bill_transactions', JSON.stringify(transactions));
+            }, [transactions]);
+
+            useEffect(() => {
+                if (!isDataLoaded || lastLoadedLibIdRef.current !== String(currentLibId)) return;
+
+                localStorage.setItem(`bill_draft_${currentLibId}`, JSON.stringify(billItems));
+            }, [billItems, currentLibId, isDataLoaded]);
+
+            useEffect(() => {
+                if (!isDataLoaded || lastLoadedLibIdRef.current !== String(currentLibId)) return;
+
+                if (parsedItems && parsedItems.length > 0) {
+                    localStorage.setItem(`parsed_draft_${currentLibId}`, JSON.stringify(parsedItems));
+                } else {
+                    localStorage.removeItem(`parsed_draft_${currentLibId}`);
+                }
+            }, [parsedItems, currentLibId, isDataLoaded]);
+
+            // --- 自动云端同步触发 (NEW) ---
+            useEffect(() => {
+                if (!isSyncEnabled || !supabaseUrl || !supabaseKey || !isDataLoaded) return;
+
+                // 只有当有实际数据变动时才触发推送 (这里简单通过依赖数组观察)
+                const timer = setTimeout(() => {
+                    handleCloudSync('push');
+                }, 5000); // 5秒防抖，避免频繁请求
+
+                return () => clearTimeout(timer);
+            }, [libraries, transactions, learnedPatterns, billItems, isSyncEnabled]);
+
+            // 初始加载时尝试拉取云端数据
+            useEffect(() => {
+                if (isSyncEnabled && supabaseUrl && supabaseKey) {
+                    handleCloudSync('pull');
+                }
+            }, []); // 仅在组件挂载时运行一次
+
+            // **初始化加载草稿 (当 currentLibId 改变时)**
+            useEffect(() => {
+                setIsDataLoaded(false); // 切换瞬间加锁
+                const libId = String(currentLibId);
+
+                // 加载已入账商品
+                const savedDraft = localStorage.getItem(`bill_draft_${libId}`);
+                let items = [];
+                try {
+                    if (savedDraft) items = JSON.parse(savedDraft);
+                } catch (e) {
+                    console.error("Load bill draft error", e);
+                }
+                setBillItems(Array.isArray(items) ? items : []);
+
+                // 加载待识别预览
+                const savedParsed = localStorage.getItem(`parsed_draft_${libId}`);
+                let pItems = [];
+                try {
+                    if (savedParsed) pItems = JSON.parse(savedParsed);
+                } catch (e) {
+                    console.error("Load parsed draft error", e);
+                }
+                const validPItems = Array.isArray(pItems) ? pItems : [];
+                setParsedItems(validPItems);
+                setShowParsedPreview(validPItems.length > 0);
+
+                // 标记同步完成
+                lastLoadedLibIdRef.current = libId;
+                setIsDataLoaded(true);
+            }, [currentLibId]);
+
+            // **手动保存识别结果草稿 (保留作为双重保险)**
+            const saveParsedDraft = () => {
+                if (parsedItems.length > 0) {
+                    localStorage.setItem(`parsed_draft_${currentLibId}`, JSON.stringify(parsedItems));
+                    showToastMsg("草稿已保存！");
+                }
+            };
+
+            const clearParsedDraft = () => {
+                setParsedItems([]);
+                setShowParsedPreview(false);
+                localStorage.removeItem(`parsed_draft_${currentLibId}`);
+            };
+
+            const handleSwitchLibrary = (newLibId) => {
+                const idStr = String(newLibId);
+                setCurrentLibId(idStr);
+                localStorage.setItem('current_lib_id', idStr);
+            };
+
+            // --- 库操作 ---
+            const createLibrary = () => {
+                if (!newLibName.trim()) return;
+                const newId = Date.now().toString();
+                const newLib = { id: newId, name: newLibName.trim(), data: [] };
+                setLibraries(prev => [...prev, newLib]);
+                handleSwitchLibrary(newId);
+                setTimeout(() => {
+                    setNewLibName('');
+                    setIsCreatingLib(false);
+                }, 50);
+            };
+
+            const deleteLibrary = (libId) => {
+                if (libraries.length <= 1) {
+                    alert("至少保留一个价格库");
+                    return;
+                }
+                if (confirm('确认删除该价格库？操作不可恢复。')) {
+                    const newLibs = libraries.filter(l => l.id !== libId);
+                    setLibraries(newLibs);
+                    if (currentLibId === libId) {
+                        handleSwitchLibrary(newLibs[0].id);
+                    }
+                    localStorage.removeItem(`bill_draft_${libId}`);
+                }
+            };
+
+            // --- 智能匹配 ---
+            const getSuggestions = (inputName) => {
+                if (!inputName.trim()) return [];
+                return history
+                    .map(item => ({
+                        ...item,
+                        score: calculateMatchScore(inputName, item.name)
+                    }))
+                    .filter(item => item.score > 0)
+                    .sort((a, b) => b.score - a.score)
+                    .slice(0, 5);
+            };
+
+            const suggestions = useMemo(() => getSuggestions(currentName), [currentName, history]);
+
+            const findBestMatchPrice = (name) => {
+                const matches = getSuggestions(name);
+                if (matches.length > 0) {
+                    return matches[0].score > 30 ? matches[0].price : '';
+                }
+                return '';
+            };
+
+            // --- 账单操作 ---
+            const addToBill = () => {
+                if (!currentName.trim()) return;
+                const qty = parseFloat(currentQuantity) || 1;
+                const price = parseFloat(currentPrice) || 0;
+                addItemToBillList(currentName, qty, price);
+                setCurrentName('');
+                setCurrentQuantity('');
+                setCurrentPrice('');
+                setShowSuggestions(false);
+                if (inputRef.current) inputRef.current.focus();
+            };
+
+            const addItemToBillList = (name, qty, price) => {
+                const cleanName = name.trim();
+                const newItem = {
+                    id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+                    name: cleanName,
+                    quantity: qty,
+                    price: price,
+                    total: qty * price
+                };
+                setBillItems(prev => [...prev, newItem]);
+                updateHistory(cleanName, price);
+            };
+
+            // --- 新增：直接在账单列表中修改数据 ---
+            const updateBillItem = (id, field, value) => {
+                setBillItems(prev => prev.map(item => {
+                    if (item.id === id) {
+                        const updatedItem = { ...item, [field]: value };
+                        // 重新计算该项总价
+                        updatedItem.total = Number(updatedItem.quantity) * Number(updatedItem.price);
+                        return updatedItem;
+                    }
+                    return item;
+                }));
+            };
+
+            const updateHistory = (name, price) => {
+                if (price <= 0 || !name) return;
+                setHistory(prev => {
+                    const existingIndex = prev.findIndex(p => p.name === name);
+                    if (existingIndex >= 0) {
+                        if (prev[existingIndex].price !== price) {
+                            const newHistory = [...prev];
+                            newHistory[existingIndex] = { ...newHistory[existingIndex], price };
+                            showToastMsg(`已更新【${currentLibName}】库中 "${name}" 价格`);
+                            return newHistory;
+                        }
+                        return prev;
+                    } else {
+                        const newId = Date.now().toString() + Math.random().toString(36).substr(2, 5);
+                        showToastMsg(`已添加 "${name}" 到【${currentLibName}】价格库`);
+                        return [...prev, { id: newId, name, price, category: '其他' }];
+                    }
+                });
+            };
+
+            const handleManualAddHistory = () => {
+                if (!newHistoryName.trim() || !newHistoryPrice) return;
+                updateHistory(newHistoryName.trim(), parseFloat(newHistoryPrice));
+                setNewHistoryName('');
+                setNewHistoryPrice('');
+            };
+
+            const startEditingHistory = (item) => {
+                setEditingHistoryId(item.id);
+                setEditingHistoryPrice(item.price);
+            };
+
+            const saveHistoryEdit = () => {
+                if (!editingHistoryId) return;
+                setHistory(prev => prev.map(item =>
+                    item.id === editingHistoryId
+                        ? { ...item, price: parseFloat(editingHistoryPrice) || 0 }
+                        : item
+                ));
+                setEditingHistoryId(null);
+                setEditingHistoryPrice('');
+                showToastMsg(`价格已更新`);
+            };
+
+            const cancelHistoryEdit = () => {
+                setEditingHistoryId(null);
+                setEditingHistoryPrice('');
+            };
+
+            const selectSuggestion = (item) => {
+                setCurrentName(item.name);
+                setCurrentPrice(item.price.toString());
+                setShowSuggestions(false);
+                document.getElementById('quantity-input')?.focus();
+            };
+
+            const removeItem = (id) => {
+                setBillItems(billItems.filter(item => item.id !== id));
+            };
+
+            // --- 归档功能 ---
+            const archiveBill = () => {
+                if (billItems.length === 0) return;
+                if (!confirm(`确认要归档当前账单吗？\n客户：${currentLibName}\n日期：${billDate}\n归档后当前清单将清空。`)) return;
+
+                const transactionRecord = {
+                    id: Date.now().toString(),
+                    date: billDate,
+                    libraryId: currentLibId,
+                    libraryName: currentLibName,
+                    items: billItems,
+                    grandTotal: billItems.reduce((sum, item) => sum + item.total, 0)
+                };
+
+                setTransactions(prev => [transactionRecord, ...prev]);
+                setBillItems([]);
+
+                // 关键修复：归档后立即更新历史筛选器，确保能看到
+                setHistoryFilterLibId(currentLibId);
+                setHistoryFilterMonth(billDate.slice(0, 7));
+
+                alert('账单已归档！可在“历史账单”中查看。');
+            };
+
+            // --- 删除归档 ---
+            const deleteTransaction = (id) => {
+                if (confirm('确定要删除这条历史账单记录吗？')) {
+                    setTransactions(prev => prev.filter(t => t.id !== id));
+                }
+            }
+
+            // --- 复制历史账单文本 ---
+            const copyHistoryBillText = (trans) => {
+                let text = `【${trans.libraryName} 对账单】\n日期：${trans.date}\n----------------\n`;
+                trans.items.forEach((item, idx) => {
+                    const isReturn = item.quantity < 0;
+                    text += `${idx + 1}. ${item.name} x ${item.quantity} ${isReturn ? '(退)' : ''} = ¥${item.total.toFixed(2)}\n`;
+                });
+                text += "----------------\n";
+                text += `总计: ¥${trans.grandTotal.toFixed(2)}`;
+
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                textArea.style.position = "fixed";
+                textArea.style.left = "-9999px";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToastMsg('历史账单文本已复制！');
+                } catch (err) {
+                    alert('复制失败');
+                }
+                document.body.removeChild(textArea);
+            };
+
+            // --- 统计计算 ---
+            const statsData = useMemo(() => {
+                const filteredTrans = transactions.filter(t => t.date && t.date.startsWith(statsMonth));
+                const customerStats = {};
+                const productStats = {};
+
+                filteredTrans.forEach(trans => {
+                    if (!customerStats[trans.libraryName]) {
+                        customerStats[trans.libraryName] = { sales: 0, returns: 0, net: 0 };
+                    }
+                    trans.items.forEach(item => {
+                        if (item.total >= 0) {
+                            customerStats[trans.libraryName].sales += item.total;
+                        } else {
+                            customerStats[trans.libraryName].returns += Math.abs(item.total);
+                        }
+                        customerStats[trans.libraryName].net += item.total;
+
+                        if (!productStats[item.name]) {
+                            productStats[item.name] = { qtySold: 0, qtyReturned: 0, amount: 0 };
+                        }
+                        if (item.quantity >= 0) {
+                            productStats[item.name].qtySold += item.quantity;
+                        } else {
+                            productStats[item.name].qtyReturned += Math.abs(item.quantity);
+                        }
+                        productStats[item.name].amount += item.total;
+                    });
+                });
+                return { customerStats, productStats };
+            }, [transactions, statsMonth]);
+
+            // --- 历史账单过滤 (修复：类型兼容和空值检查) ---
+            const filteredHistoryTransactions = useMemo(() => {
+                return transactions.filter(t => {
+                    // 修复：增加对 t.date 的非空检查，防止旧数据报错
+                    if (!t || !t.date) return false;
+
+                    // 修复：确保 ID 比较时类型一致
+                    const matchLib = historyFilterLibId === 'all' || String(t.libraryId) === String(historyFilterLibId);
+                    const matchDate = t.date.startsWith(historyFilterMonth);
+                    return matchLib && matchDate;
+                });
+            }, [transactions, historyFilterLibId, historyFilterMonth]);
+
+            const openBillHistory = () => {
+                setHistoryFilterLibId(currentLibId);
+                // 修复：如果有当前账单日期，优先使用账单日期所在的月份，否则用当前月
+                if (billDate) {
+                    setHistoryFilterMonth(billDate.slice(0, 7));
+                } else {
+                    setHistoryFilterMonth(getLocalMonthStr());
+                }
+                setShowBillHistoryModal(true);
+            }
+
+            // --- 计算总额 ---
+            const grandTotal = billItems.reduce((sum, item) => sum + item.total, 0);
+
+            const previewTotal = useMemo(() => {
+                return parsedItems.reduce((sum, item) => sum + (Number(item.price || 0) * item.quantity), 0);
+            }, [parsedItems]);
+
+            // --- 批量解析逻辑 ---
+            const handleBulkParse = () => {
+                if (!bulkText.trim()) return;
+
+                // 预处理 1：标准化各类分隔符和特殊行分隔符
+                // 修复：取消把句号、逗号当成换行的错误逻辑，回正为正常的行识别
+                let processedText = bulkText
+                    .replace(/[\u2028\u2029]/g, '\n')
+                    .replace(/[（【]/g, '(').replace(/[）】]/g, ')');
+
+                const rows = processedText.split(/\n|\r|;/).map(l => l.trim()).filter(l => l);
+
+                const parsed = rows.map(line => {
+                    const rawLine = line.trim();
+
+                    // 1. 优先检查“学习库”
+                    if (learnedPatterns[rawLine]) {
+                        const learned = learnedPatterns[rawLine];
+                        return {
+                            id: Math.random().toString(36).substr(2, 9),
+                            name: learned.name,
+                            quantity: learned.quantity,
+                            price: learned.price || findBestMatchPrice(learned.name) || 0,
+                            originalLine: rawLine,
+                            isLearned: true
+                        };
+                    }
+
+                    let itemName = rawLine;
+                    let itemQty = 1;
+
+                    // 2. 尝试提取括号内的备注
+                    let note = "";
+                    const noteMatch = itemName.match(/\(([^)]+)\)$/);
+                    if (noteMatch) {
+                        note = noteMatch[1];
+                        itemName = itemName.replace(noteMatch[0], "").trim();
+                    }
+
+                    // 3. 核心识别逻辑：按优先级匹配数量
+
+                    // A. 优先级 1：显式单位识别 (如 "2支", "3套")
+                    const unitMatch = itemName.match(/(\d+(?:\.\d+)?)\s*(支|套|个|件|瓶|对|只|双)/);
+
+                    // B. 优先级 2：显式连接符 + 数字 (如 "。4", "+10", "*3", " 4")
+                    const sepMatch = itemName.match(/([。，,;+*×x\s\t])(\d+(?:\.\d+)?)$/);
+
+                    if (unitMatch) {
+                        itemQty = parseFloat(unitMatch[1]);
+                        itemName = itemName.replace(unitMatch[0], " ").trim();
+                    } else if (sepMatch) {
+                        const sep = sepMatch[1];
+                        const val = parseFloat(sepMatch[2]);
+
+                        let isQty = true;
+                        // 如果只是空格连接，且数字很大(如 MAC 646)，则不视为数量
+                        if (sep.trim() === "" && val > 20) {
+                            isQty = false;
+                        }
+
+                        if (isQty) {
+                            itemQty = val;
+                            const lastIdx = itemName.lastIndexOf(sepMatch[0]);
+                            if (lastIdx !== -1) {
+                                itemName = itemName.substring(0, lastIdx).trim();
+                            }
+                        }
+                    }
+
+                    // 4. 清理并接回备注
+                    itemName = itemName.replace(/[。，,;+*×x\s]+$/g, "").trim();
+                    if (note) {
+                        itemName = `${itemName} (${note})`;
+                    }
+
+                    const matchPrice = findBestMatchPrice(itemName);
+                    return {
+                        id: Math.random().toString(36).substr(2, 9),
+                        name: itemName,
+                        quantity: itemQty,
+                        price: matchPrice || 0,
+                        originalLine: rawLine
+                    };
+                });
+                setParsedItems(parsed);
+                setShowParsedPreview(true);
+            };
+
+            const confirmBulkAdd = () => {
+                const newLearned = { ...learnedPatterns };
+                let hasLearning = false;
+
+                parsedItems.forEach(item => {
+                    const rawLine = item.originalLine;
+                    if (!rawLine) return;
+
+                    // 重新执行一遍默认解析逻辑来对比
+                    const defaultMatch = rawLine.match(/^(.+)(?:[\s*×x+])(\d+(?:\.\d+)?)$/);
+                    const defaultName = defaultMatch ? defaultMatch[1].trim() : rawLine;
+                    const defaultQty = defaultMatch ? parseFloat(defaultMatch[2]) : 1;
+
+                    // 如果用户改过了（名字或数量或价格不同），则学习
+                    // 或者是之前系统没识别出来但用户填了的，也要学习
+                    if (item.name !== defaultName || item.quantity !== defaultQty) {
+                        newLearned[rawLine] = {
+                            name: item.name,
+                            quantity: item.quantity,
+                            price: item.price
+                        };
+                        hasLearning = true;
+                    }
+
+                    addItemToBillList(item.name, item.quantity, Number(item.price || 0));
+                });
+
+                if (hasLearning) {
+                    setLearnedPatterns(newLearned);
+                    console.log("Learned new patterns:", newLearned);
+                }
+
+                setBulkText('');
+                // 清除草稿
+                clearParsedDraft();
+                setIsBulkMode(false);
+                if (hasLearning) {
+                    showToastMsg("已加入账单并记录新的识别模式");
+                }
+            };
+
+            // --- 键盘导航 ---
+            const handleTableKeyDown = (e, index, field, listLength, prefix) => {
+                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                }
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (field === 'qty') {
+                        document.getElementById(`${prefix}-price-${index}`)?.focus();
+                    } else if (field === 'price') {
+                        const nextIndex = index + 1;
+                        if (nextIndex < listLength) {
+                            document.getElementById(`${prefix}-${field}-${nextIndex}`)?.focus();
+                        }
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    const prevIndex = index - 1;
+                    if (prevIndex >= 0) {
+                        document.getElementById(`${prefix}-${field}-${prevIndex}`)?.focus();
+                        setTimeout(() => document.getElementById(`${prefix}-${field}-${prevIndex}`)?.select(), 0);
+                    }
+                } else if (e.key === 'ArrowDown') {
+                    const nextIndex = index + 1;
+                    if (nextIndex < listLength) {
+                        document.getElementById(`${prefix}-${field}-${nextIndex}`)?.focus();
+                        setTimeout(() => document.getElementById(`${prefix}-${field}-${nextIndex}`)?.select(), 0);
+                    }
+                }
+            };
+
+            const toggleAllReturns = () => {
+                setParsedItems(prev => {
+                    const allNegative = prev.every(item => item.quantity < 0);
+                    return prev.map(item => ({
+                        ...item,
+                        quantity: allNegative ? Math.abs(item.quantity) : -Math.abs(item.quantity)
+                    }));
+                });
+            };
+
+            const handleHistoryBulkParse = () => {
+                if (!historyBulkText.trim()) return;
+                let processedText = historyBulkText
+                    .replace(/([\+\*×x]\d+)([a-zA-Z\u4e00-\u9fa5])/g, '$1\n$2')
+                    .replace(/(\d+)\s+([a-zA-Z\u4e00-\u9fa5])/g, '$1\n$2');
+                const lines = processedText.split(/[\n,;]/g).map(l => l.trim()).filter(l => l);
+                const parsed = lines.map(line => {
+                    const match = line.match(/^(.+?)[\+\s\*×x]?(\d+(\.\d+)?)$/);
+                    let name = line;
+                    let price = '';
+                    if (match) {
+                        name = match[1].trim();
+                        price = parseFloat(match[2]);
+                    }
+                    return {
+                        id: Math.random().toString(36).substr(2, 9),
+                        name,
+                        price,
+                        originalLine: line
+                    };
+                });
+                setHistoryParsedItems(parsed);
+                setShowHistoryParsedPreview(true);
+            };
+
+            const confirmHistoryBulkImport = () => {
+                setHistory(prev => {
+                    let newHistory = [...prev];
+                    historyParsedItems.forEach(newItem => {
+                        const finalPrice = Number(newItem.price || 0);
+                        if (finalPrice <= 0) return;
+                        const index = newHistory.findIndex(h => h.name === newItem.name.trim());
+                        if (index >= 0) {
+                            newHistory[index] = { ...newHistory[index], price: finalPrice };
+                        } else {
+                            newHistory.push({
+                                id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+                                name: newItem.name.trim(),
+                                price: finalPrice,
+                                category: '批量导入'
+                            });
+                        }
+                    });
+                    return newHistory;
+                });
+                setHistoryBulkText('');
+                setHistoryParsedItems([]);
+                setShowHistoryParsedPreview(false);
+                setIsHistoryBulkMode(false);
+                showToastMsg(`批量导入已保存到【${currentLibName}】`);
+            };
+
+            const copyToClipboard = () => {
+                if (billItems.length === 0) return;
+                let text = `【${currentLibName} 对账单】\n日期：${billDate}\n----------------\n`;
+                billItems.forEach((item, idx) => {
+                    const isReturn = item.quantity < 0;
+                    text += `${idx + 1}. ${item.name} x ${item.quantity} ${isReturn ? '(退)' : ''} = ¥${item.total.toFixed(2)}\n`;
+                });
+                text += "----------------\n";
+                text += `总计: ¥${grandTotal.toFixed(2)}`;
+
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                textArea.style.position = "fixed";
+                textArea.style.left = "-9999px";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToastMsg('账单文本已复制！');
+                } catch (err) {
+                    alert('复制失败');
+                }
+                document.body.removeChild(textArea);
+            };
+
+            const saveAsImage = () => {
+                if (!billRef.current || billItems.length === 0) return;
+                const element = billRef.current;
+                const originalStyle = element.style.cssText;
+                element.style.backgroundColor = "white";
+                element.style.padding = "20px";
+                html2canvas(element, { scale: 2, backgroundColor: "#ffffff", useCORS: true }).then(canvas => {
+                    element.style.cssText = originalStyle;
+                    const link = document.createElement('a');
+                    link.download = `${currentLibName}_${billDate}.png`;
+                    link.href = canvas.toDataURL("image/png");
+                    link.click();
+                });
+            };
+
+            const performClearHistory = () => {
+                setHistory([]);
+                setShowClearConfirm(false);
+            };
+
+            // --- 数据导入导出 ---
+            const exportData = () => {
+                try {
+                    const data = {};
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const key = localStorage.key(i);
+                        // 只导出与本应用相关的 key
+                        if (key.includes('bill_') || key.includes('parsed_') || key === 'current_lib_id' || key === 'product_history') {
+                            data[key] = localStorage.getItem(key);
+                        }
+                    }
+                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `账单助手备份_${getLocalDateStr()}.json`;
+                    link.click();
+                    showToastMsg("数据已导出，请妥善保存");
+                } catch (err) {
+                    alert("导出失败：" + err.message);
+                }
+            };
+
+            const importData = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const data = JSON.parse(event.target.result);
+                        if (Object.keys(data).length === 0) {
+                            alert("备份文件为空或格式不正确");
+                            return;
+                        }
+                        if (confirm("导入将覆盖当前手机/电脑上的所有数据，确定要继续吗？")) {
+                            // 清理旧数据
+                            for (let i = localStorage.length - 1; i >= 0; i--) {
+                                const key = localStorage.key(i);
+                                if (key.includes('bill_') || key.includes('parsed_') || key === 'current_lib_id' || key === 'product_history') {
+                                    localStorage.removeItem(key);
+                                }
+                            }
+                            // 写入新数据
+                            Object.keys(data).forEach(key => {
+                                localStorage.setItem(key, data[key]);
+                            });
+                            alert("数据恢复成功！程序将自动刷新。");
+                            window.location.reload();
+                        }
+                    } catch (err) {
+                        alert("解析备份文件失败，请确保文件正确");
+                    }
+                };
+                reader.readAsText(file);
+            };
+
+            // --- 云端同步核心逻辑 (Supabase) ---
+            const handleCloudSync = async (mode = 'push') => {
+                if (!supabaseUrl || !supabaseKey) {
+                    if (mode === 'manual') alert("请先填写 Supabase URL 和 Key");
+                    return;
+                }
+
+                setSyncStatus('syncing');
+                const apiUrl = supabaseUrl.replace(/\/$/, '') + '/rest/v1/bill_sync?id=eq.default';
+
+                try {
+                    // 获取本地所有待同步数据
+                    const getLocalData = () => {
+                        const data = {};
+                        for (let i = 0; i < localStorage.length; i++) {
+                            const key = localStorage.key(i);
+                            if (key.includes('bill_') || key.includes('parsed_') || key === 'current_lib_id' || key === 'product_history') {
+                                data[key] = localStorage.getItem(key);
+                            }
+                        }
+                        return data;
+                    };
+
+                    // 1. 获取云端数据
+                    const response = await fetch(apiUrl, {
+                        method: 'GET',
+                        headers: {
+                            'apikey': supabaseKey,
+                            'Authorization': `Bearer ${supabaseKey}`,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+
+                    if (!response.ok) throw new Error(`Fetch failed: ${response.statusText}`);
+                    const cloudRecords = await response.json();
+                    const cloudData = cloudRecords.length > 0 ? cloudRecords[0] : null;
+
+                    if (mode === 'pull' || mode === 'manual') {
+                        if (cloudData && cloudData.payload) {
+                            const remotePayload = cloudData.payload;
+                            // 简单的冲突检测：如果云端有数据且本地没有或云端更新，则覆盖本地
+                            // 注意：目前的简单实现直接覆盖，后续可加入 timestamp 比较
+                            let shouldApply = true;
+                            if (mode === 'manual') {
+                                shouldApply = confirm("检测到云端有数据，是否覆盖本地？");
+                            }
+
+                            if (shouldApply) {
+                                Object.keys(remotePayload).forEach(key => {
+                                    localStorage.setItem(key, remotePayload[key]);
+                                });
+                                // 更新状态后刷新页面以确保所有 React 状态重置
+                                if (mode !== 'pull') {
+                                    alert("云端数据已拉取并恢复！程序将刷新。");
+                                    window.location.reload();
+                                    return;
+                                }
+                            }
+                        }
+                    }
+
+                    if (mode === 'push' || mode === 'manual' || (mode === 'pull' && !cloudData)) {
+                        // 推送本地到云端
+                        const payload = getLocalData();
+                        const upsertUrl = supabaseUrl.replace(/\/$/, '') + '/rest/v1/bill_sync';
+                        const pushResp = await fetch(upsertUrl, {
+                            method: 'POST',
+                            headers: {
+                                'apikey': supabaseKey,
+                                'Authorization': `Bearer ${supabaseKey}`,
+                                'Content-Type': 'application/json',
+                                'Prefer': 'resolution=merge-duplicates'
+                            },
+                            body: JSON.stringify({
+                                id: 'default',
+                                payload: payload,
+                                updated_at: new Date().toISOString()
+                            })
+                        });
+
+                        if (!pushResp.ok) throw new Error(`Push failed: ${pushResp.statusText}`);
+                    }
+
+                    const timeStr = new Date().toLocaleTimeString();
+                    setLastSyncTime(timeStr);
+                    localStorage.setItem('bill_last_sync_time', timeStr);
+                    setSyncStatus('success');
+                    if (mode === 'manual') showToastMsg("云同步完成！");
+
+                    // 成功后自动设置状态
+                    setTimeout(() => setSyncStatus('idle'), 3000);
+
+                } catch (err) {
+                    console.error("Cloud Sync Error:", err);
+                    setSyncStatus('error');
+                    if (mode === 'manual') alert("同步失败: " + err.message);
+                }
+            };
+
+            useEffect(() => {
+                const handleClickOutside = (event) => {
+                    if (dropdownRef.current && !dropdownRef.current.contains(event.target) &&
+                        inputRef.current && !inputRef.current.contains(event.target)) {
+                        setShowSuggestions(false);
+                    }
+                };
+                document.addEventListener('mousedown', handleClickOutside);
+                return () => document.removeEventListener('mousedown', handleClickOutside);
+            }, []);
+
+            return (
+                <div className="min-h-screen bg-gray-50 text-gray-800 font-sans pb-12 relative">
+                    {/* Toast 提示 */}
+                    {toast && (
+                        <div className="fixed bottom-10 left-1/2 transform -translate-x-1/2 z-50 toast-enter">
+                            <div className="bg-gray-800 text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-2 text-sm font-medium">
+                                <Check size={16} className="text-green-400" />
+                                {toast}
+                            </div>
+                        </div>
+                    )}
+
+                    <header className="bg-blue-600 text-white p-4 shadow-md sticky top-0 z-20">
+                        <div className="max-w-4xl mx-auto flex justify-between items-center">
+                            <div className="flex items-center space-x-2">
+                                <Calculator size={24} />
+                                <h1 className="text-xl font-bold hidden sm:block">智能账单助手</h1>
+                                <span className="sm:hidden text-lg font-bold">账单助手</span>
+                            </div>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={openBillHistory}
+                                    className="flex items-center space-x-1 bg-blue-700 hover:bg-blue-800 px-3 py-1.5 rounded-lg text-sm transition"
+                                >
+                                    <FileClock size={16} />
+                                    <span className="hidden sm:inline">历史账单</span>
+                                    <span className="sm:hidden">历史</span>
+                                </button>
+                                <button
+                                    onClick={() => setShowStatsModal(true)}
+                                    className="flex items-center space-x-1 bg-blue-700 hover:bg-blue-800 px-3 py-1.5 rounded-lg text-sm transition"
+                                >
+                                    <BarChart size={16} />
+                                    <span className="hidden sm:inline">统计报表</span>
+                                    <span className="sm:hidden">统计</span>
+                                </button>
+                                <button
+                                    onClick={() => setShowDraftCenter(true)}
+                                    className="flex items-center space-x-1 bg-blue-700 hover:bg-blue-800 px-3 py-1.5 rounded-lg text-sm transition"
+                                >
+                                    <Archive size={16} />
+                                    <span className="hidden sm:inline">草稿箱</span>
+                                    <span className="sm:hidden">草稿</span>
+                                </button>
+                                <button
+                                    onClick={() => setShowDataCenter(true)}
+                                    className="flex items-center space-x-1 bg-blue-700 hover:bg-blue-800 px-3 py-1.5 rounded-lg text-sm transition"
+                                >
+                                    <Share2 size={16} />
+                                    <span className="hidden sm:inline">数据同步</span>
+                                    <span className="sm:hidden">同步</span>
+                                </button>
+                                <button
+                                    onClick={() => setShowHistoryModal(true)}
+                                    className="flex items-center space-x-1 bg-blue-700 hover:bg-blue-800 px-3 py-1.5 rounded-lg text-sm transition"
+                                >
+                                    <HistoryIcon size={16} />
+                                    <span className="hidden sm:inline">价格库</span>
+                                    <span className="sm:hidden">价格库</span>
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="max-w-4xl mx-auto p-4 space-y-6">
+                        {/* 第一步：选择客户与日期 */}
+                        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-wrap items-center gap-6">
+                            <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold text-sm">1</div>
+                                <label className="text-sm font-bold text-gray-700 uppercase tracking-wider flex items-center">
+                                    <Folder size={16} className="mr-2 text-blue-500" /> 选择客户/价格库
+                                </label>
+                                <div className="relative">
+                                    <select
+                                        value={currentLibId}
+                                        onChange={(e) => handleSwitchLibrary(e.target.value)}
+                                        className="appearance-none bg-blue-50 border border-blue-100 text-blue-700 text-sm rounded-lg focus:ring-2 focus:ring-blue-500 block pl-3 pr-10 py-2 cursor-pointer font-bold hover:bg-blue-100 transition"
+                                    >
+                                        {libraries.map(lib => (
+                                            <option key={lib.id} value={lib.id}>{lib.name}</option>
+                                        ))}
+                                    </select>
+                                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-blue-500">
+                                        <ChevronDown size={14} />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                                <label className="text-sm font-bold text-gray-500 flex items-center">
+                                    <FileClock size={16} className="mr-2" /> 账单日期:
+                                </label>
+                                <input
+                                    type="date"
+                                    value={billDate}
+                                    onChange={(e) => setBillDate(e.target.value)}
+                                    className="text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white transition"
+                                />
+                            </div>
+                        </div>
+
+                        {/* 第二步：选择录入方式 */}
+                        <div className="flex items-center gap-4 pl-6">
+                            <div className="w-8 h-8 bg-gray-200 text-gray-600 rounded-full flex items-center justify-center font-bold text-sm">2</div>
+                            <div className="flex space-x-2 bg-gray-200 p-1 rounded-xl w-fit">
+                                <button
+                                    onClick={() => setIsBulkMode(false)}
+                                    className={`px-6 py-2 rounded-lg text-sm font-bold transition flex items-center ${!isBulkMode ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+                                >
+                                    <Plus size={16} className="mr-2" /> 单个录入
+                                </button>
+                                <button
+                                    onClick={() => setIsBulkMode(true)}
+                                    className={`px-6 py-2 rounded-lg text-sm font-bold transition flex items-center ${isBulkMode ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+                                >
+                                    <FileText size={16} className="mr-2" /> 批量解析
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* 第三步：录入详情 */}
+                        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 transition-all duration-300">
+                            <div className="flex items-center gap-3 mb-6">
+                                <div className="w-8 h-8 bg-gray-100 text-gray-500 rounded-full flex items-center justify-center font-bold text-sm">3</div>
+                                <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">录入详细信息</h3>
+                            </div>
+                            {!isBulkMode ? (
+                                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-end relative">
+                                    <div className="md:col-span-6 relative">
+                                        <label className="block text-sm font-medium text-gray-500 mb-1">
+                                            产品名称
+                                        </label>
+                                        <div className="relative">
+                                            <input
+                                                ref={inputRef}
+                                                type="text"
+                                                value={currentName}
+                                                onChange={(e) => {
+                                                    setCurrentName(e.target.value);
+                                                    setShowSuggestions(true);
+                                                    if (!e.target.value) setCurrentPrice('');
+                                                }}
+                                                onFocus={() => setShowSuggestions(true)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter' && highlightedIndex >= 0) {
+                                                        selectSuggestion(suggestions[highlightedIndex]);
+                                                    } else if (e.key === 'Enter') {
+                                                        document.getElementById('quantity-input')?.focus();
+                                                        setShowSuggestions(false);
+                                                    }
+                                                }}
+                                                placeholder="输入名称"
+                                                className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition"
+                                            />
+                                            <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
+                                            {showSuggestions && suggestions.length > 0 && (
+                                                <div ref={dropdownRef} className="absolute z-10 w-full bg-white mt-1 border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto">
+                                                    {suggestions.map((item, index) => (
+                                                        <div
+                                                            key={item.id}
+                                                            onClick={() => selectSuggestion(item)}
+                                                            className={`px-4 py-3 cursor-pointer flex justify-between items-center hover:bg-blue-50 transition ${highlightedIndex === index ? 'bg-blue-50' : ''}`}
+                                                        >
+                                                            <div>
+                                                                <p className="font-medium text-gray-800">{item.name}</p>
+                                                            </div>
+                                                            <span className="text-blue-600 font-bold">¥{Number(item.price).toFixed(2)}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-medium text-gray-500 mb-1">数量 <span className="text-xs text-gray-400">(负数=退货)</span></label>
+                                        <input
+                                            id="quantity-input"
+                                            type="number"
+                                            value={currentQuantity}
+                                            onChange={(e) => setCurrentQuantity(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') document.getElementById('price-input')?.focus();
+                                            }}
+                                            placeholder="1"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                        />
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-medium text-gray-500 mb-1">单价 (¥)</label>
+                                        <input
+                                            id="price-input"
+                                            type="number"
+                                            step="0.1"
+                                            value={currentPrice}
+                                            onChange={(e) => setCurrentPrice(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') addToBill();
+                                            }}
+                                            placeholder="0.00"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                        />
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <button
+                                            onClick={addToBill}
+                                            disabled={!currentName}
+                                            className={`w-full py-2 px-4 rounded-lg flex items-center justify-center space-x-2 font-medium transition
+                                    ${!currentName ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-md active:scale-95'}
+                                `}
+                                        >
+                                            <span>添加</span>
+                                            <Check size={18} />
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    {!showParsedPreview ? (
+                                        <>
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                    粘贴您的长文本 (支持 "Mac316+1" 或 "神仙水 6" 等混合格式)
+                                                </label>
+                                                <textarea
+                                                    value={bulkText}
+                                                    onChange={(e) => setBulkText(e.target.value)}
+                                                    placeholder={`例如粘贴：\nmac316+1mac646+1mac662+2\n或\n神仙水 6 雅诗兰黛 1`}
+                                                    className="w-full h-40 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm leading-relaxed"
+                                                />
+                                            </div>
+                                            <div className="flex justify-end">
+                                                <button
+                                                    onClick={handleBulkParse}
+                                                    disabled={!bulkText.trim()}
+                                                    className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition flex items-center font-medium disabled:opacity-50"
+                                                >
+                                                    下一步：智能识别 <ArrowRight size={16} className="ml-2" />
+                                                </button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
+                                            <div className="flex justify-between items-center">
+                                                <h3 className="font-bold text-gray-700">识别结果预览 ({parsedItems.length}项)</h3>
+                                                <button onClick={clearParsedDraft} className="text-sm text-gray-500 hover:text-red-500 underline mr-4">
+                                                    清空并返回
+                                                </button>
+                                            </div>
+                                            <div className="border border-gray-200 rounded-lg overflow-hidden max-h-96 overflow-y-auto">
+                                                <div className="overflow-x-auto border border-gray-100 rounded-lg">
+                                                    <table className="w-full text-sm text-left">
+                                                        <thead className="bg-gray-50 text-gray-500 sticky top-0">
+                                                            <tr>
+                                                                <th className="px-4 py-2">产品名称 (可编辑)</th>
+                                                                <th className="px-4 py-2 w-28">
+                                                                    <div className="flex items-center gap-1">
+                                                                        数量
+                                                                        <button
+                                                                            onClick={toggleAllReturns}
+                                                                            title="一键转为退货单 (全部负数)"
+                                                                            className="p-1 bg-red-100 text-red-600 rounded hover:bg-red-200 transition"
+                                                                        >
+                                                                            <span className="text-xs font-bold">退</span>
+                                                                        </button>
+                                                                    </div>
+                                                                </th>
+                                                                <th className="px-4 py-2 w-24">历史单价</th>
+                                                                <th className="px-4 py-2 w-24">预计小计</th>
+                                                                <th className="px-4 py-2 w-10"></th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-gray-100">
+                                                            {parsedItems.map((item, idx) => (
+                                                                <tr key={item.id} className="hover:bg-blue-50">
+                                                                    <td className="px-4 py-2">
+                                                                        <div className="flex items-center space-x-2">
+                                                                            <input
+                                                                                type="text"
+                                                                                value={item.name}
+                                                                                onChange={(e) => {
+                                                                                    const newItems = [...parsedItems];
+                                                                                    newItems[idx].name = e.target.value;
+                                                                                    const matchPrice = findBestMatchPrice(e.target.value);
+                                                                                    newItems[idx].price = matchPrice || 0;
+                                                                                    setParsedItems(newItems);
+                                                                                }}
+                                                                                className="w-full bg-transparent border-none focus:ring-0 p-0 font-medium text-gray-800"
+                                                                            />
+                                                                            {item.isLearned && (
+                                                                                <span className="flex-shrink-0 bg-purple-100 text-purple-600 text-[10px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">
+                                                                                    已学习
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-4 py-2">
+                                                                        <input
+                                                                            id={`p-qty-${idx}`}
+                                                                            type="number"
+                                                                            value={item.quantity}
+                                                                            onChange={(e) => {
+                                                                                const newItems = [...parsedItems];
+                                                                                newItems[idx].quantity = parseFloat(e.target.value) || 0;
+                                                                                setParsedItems(newItems);
+                                                                            }}
+                                                                            onKeyDown={(e) => handleTableKeyDown(e, idx, 'qty', parsedItems.length, 'p')}
+                                                                            className={`w-full bg-transparent border-b border-transparent focus:border-blue-500 focus:ring-0 p-0 text-center ${item.quantity < 0 ? 'text-red-500 font-bold' : ''}`}
+                                                                        />
+                                                                    </td>
+                                                                    <td className="px-4 py-2">
+                                                                        <div className="relative">
+                                                                            <span className="absolute left-0 text-gray-400">¥</span>
+                                                                            <input
+                                                                                id={`p-price-${idx}`}
+                                                                                type="number"
+                                                                                value={item.price || ''}
+                                                                                onChange={(e) => {
+                                                                                    const newItems = [...parsedItems];
+                                                                                    newItems[idx].price = e.target.value;
+                                                                                    setParsedItems(newItems);
+                                                                                }}
+                                                                                onKeyDown={(e) => handleTableKeyDown(e, idx, 'price', parsedItems.length, 'p')}
+                                                                                className={`w-full bg-transparent border-b border-transparent focus:border-blue-500 focus:ring-0 pl-3 p-0 text-right ${!item.price ? 'text-gray-400' : 'text-blue-600 font-bold'}`}
+                                                                                placeholder="0"
+                                                                            />
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-4 py-2 text-right font-bold text-gray-700">
+                                                                        ¥{(Number(item.price || 0) * item.quantity).toFixed(2)}
+                                                                    </td>
+                                                                    <td className="px-4 py-2 text-center">
+                                                                        <button
+                                                                            onClick={() => setParsedItems(parsedItems.filter((_, i) => i !== idx))}
+                                                                            className="text-gray-400 hover:text-red-500"
+                                                                        >
+                                                                            <Trash2 size={14} />
+                                                                        </button>
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <div className="flex space-x-3 pt-2">
+                                                    <button
+                                                        onClick={() => {
+                                                            const key = `parsed_draft_${currentLibId}`;
+                                                            localStorage.setItem(key, JSON.stringify(parsedItems));
+                                                            console.log("Draft saved to", key, parsedItems);
+                                                            showToastMsg("草稿已保存");
+                                                        }}
+                                                        className="flex-1 bg-white border border-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-50 font-bold transition"
+                                                    >
+                                                        暂存草稿
+                                                    </button>
+                                                    <button
+                                                        onClick={confirmBulkAdd}
+                                                        className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 shadow-md font-bold transition"
+                                                    >
+                                                        确认全部加入账单
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* 账单列表区域 */}
+                        <div ref={billRef} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden relative">
+
+                            {/* 账单抬头 (用于截图/复制，平时显示) */}
+                            <div className="p-4 bg-blue-50 border-b border-blue-100 text-center">
+                                <h2 className="text-xl font-bold text-gray-800">{currentLibName} 对账单</h2>
+                                <p className="text-sm text-gray-500 mt-1">日期: {billDate}</p>
+                            </div>
+
+                            <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                                <h3 className="font-semibold text-gray-700">商品清单 ({billItems.length})</h3>
+                                {billItems.length > 0 && (
+                                    <button
+                                        onClick={() => setBillItems([])}
+                                        className="text-xs text-red-500 hover:text-red-700 flex items-center"
+                                    >
+                                        <Trash2 size={12} className="mr-1" /> 清空
+                                    </button>
+                                )}
+                            </div>
+                            {billItems.length === 0 ? (
+                                <div className="p-8 text-center text-gray-400 flex flex-col items-center">
+                                    <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-3">
+                                        <Calculator size={32} className="text-gray-300" />
+                                    </div>
+                                    <p>暂无商品，请在上方添加</p>
+                                </div>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left">
+                                        <thead>
+                                            <tr className="text-xs text-gray-500 border-b border-gray-100">
+                                                <th className="px-6 py-3 font-medium">产品</th>
+                                                <th className="px-6 py-3 font-medium text-right">数量</th>
+                                                <th className="px-6 py-3 font-medium text-right">单价</th>
+                                                <th className="px-6 py-3 font-medium text-right">小计</th>
+                                                <th className="px-6 py-3 font-medium text-center">操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-50">
+                                            {billItems.map((item) => (
+                                                <tr key={item.id} className="hover:bg-gray-50 group transition">
+                                                    <td className="px-6 py-3 font-medium text-gray-800">{item.name}</td>
+                                                    {/* 数量输入框 */}
+                                                    <td className="px-6 py-3 text-right">
+                                                        <input
+                                                            type="number"
+                                                            value={item.quantity}
+                                                            onChange={(e) => updateBillItem(item.id, 'quantity', e.target.value)}
+                                                            className={`w-16 bg-transparent border-b border-transparent focus:border-blue-500 focus:ring-0 p-0 text-right ${item.quantity < 0 ? 'text-red-500 font-bold' : 'text-gray-600'}`}
+                                                        />
+                                                    </td>
+                                                    {/* 单价输入框 */}
+                                                    <td className="px-6 py-3 text-right">
+                                                        <span className="text-gray-400 mr-1">¥</span>
+                                                        <input
+                                                            type="number"
+                                                            value={item.price}
+                                                            onChange={(e) => updateBillItem(item.id, 'price', e.target.value)}
+                                                            className="w-20 bg-transparent border-b border-transparent focus:border-blue-500 focus:ring-0 p-0 text-right text-gray-600"
+                                                        />
+                                                    </td>
+                                                    <td className={`px-6 py-3 text-right font-bold ${item.total < 0 ? 'text-red-600' : 'text-gray-800'}`}>
+                                                        ¥{item.total.toFixed(2)}
+                                                    </td>
+                                                    <td className="px-6 py-3 text-center">
+                                                        <button
+                                                            onClick={() => removeItem(item.id)}
+                                                            className="p-1 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded transition"
+                                                            data-html2canvas-ignore="true"
+                                                        >
+                                                            <Trash2 size={16} />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                            <div className="p-6 bg-gray-50 border-t border-gray-200 flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
+                                {/* 左侧导出按钮区域 */}
+                                <div className="flex space-x-2" data-html2canvas-ignore="true">
+                                    <button
+                                        onClick={saveAsImage}
+                                        disabled={billItems.length === 0}
+                                        className="flex items-center space-x-1 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-sm disabled:opacity-50"
+                                    >
+                                        <ImageIcon size={16} /> <span>生成图片</span>
+                                    </button>
+                                    <button
+                                        onClick={copyToClipboard}
+                                        disabled={billItems.length === 0}
+                                        className="flex items-center space-x-1 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-sm disabled:opacity-50"
+                                    >
+                                        <Copy size={16} /> <span>复制文本</span>
+                                    </button>
+                                    <div className="w-px h-6 bg-gray-300 mx-1"></div>
+                                    <button
+                                        onClick={archiveBill}
+                                        disabled={billItems.length === 0}
+                                        className="flex items-center space-x-1 px-3 py-1.5 bg-blue-100 border border-blue-200 text-blue-700 rounded-lg hover:bg-blue-200 text-sm font-medium disabled:opacity-50"
+                                    >
+                                        <Archive size={16} /> <span>记账归档</span>
+                                    </button>
+                                </div>
+
+                                <div className="flex items-baseline space-x-3">
+                                    <span className="text-gray-600 font-medium">总计:</span>
+                                    <span className="text-3xl font-bold text-blue-600">¥{grandTotal.toFixed(2)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* --- 历史账单查询弹窗 (NEW) --- */}
+                    {showBillHistoryModal && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-30 backdrop-blur-sm">
+                            <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col relative">
+                                <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50 rounded-t-xl">
+                                    <h3 className="font-bold text-lg text-gray-800 flex items-center">
+                                        <FileClock className="mr-2 text-blue-600" size={20} />
+                                        历史账单查询
+                                    </h3>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={() => setShowBillHistoryModal(false)}
+                                            className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-200 transition"
+                                        >
+                                            <X size={20} />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="p-4 bg-gray-50 border-b border-gray-200">
+                                    <div className="flex flex-col sm:flex-row gap-4">
+                                        <div className="flex-1">
+                                            <label className="block text-xs font-bold text-gray-500 mb-1">选择客户</label>
+                                            <div className="relative">
+                                                <select
+                                                    value={historyFilterLibId}
+                                                    onChange={(e) => setHistoryFilterLibId(e.target.value)}
+                                                    className="w-full appearance-none bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 pr-8"
+                                                >
+                                                    <option value="all">所有客户</option>
+                                                    {libraries.map(lib => (
+                                                        <option key={lib.id} value={lib.id}>{lib.name}</option>
+                                                    ))}
+                                                </select>
+                                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+                                                    <ChevronDown size={14} />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-gray-500 mb-1">选择月份</label>
+                                            <input
+                                                type="month"
+                                                value={historyFilterMonth}
+                                                onChange={(e) => setHistoryFilterMonth(e.target.value)}
+                                                className="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="p-6 flex-1 overflow-y-auto bg-gray-50">
+                                    {filteredHistoryTransactions.length === 0 ? (
+                                        <div className="text-center py-12 text-gray-400">
+                                            <FileClock size={48} className="mx-auto mb-4 opacity-30" />
+                                            <p>该筛选条件下没有找到历史账单</p>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-4">
+                                            {filteredHistoryTransactions.sort((a, b) => b.id - a.id).map(trans => (
+                                                <div key={trans.id} className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden hover:shadow-md transition">
+                                                    <details className="group">
+                                                        <summary className="flex items-center justify-between p-4 cursor-pointer bg-white hover:bg-gray-50 transition">
+                                                            <div className="flex items-center gap-4">
+                                                                <div className={`p-2 rounded-lg ${trans.grandTotal >= 0 ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-red-600'}`}>
+                                                                    <FileText size={20} />
+                                                                </div>
+                                                                <div>
+                                                                    <div className="font-bold text-gray-800">{trans.libraryName}</div>
+                                                                    <div className="text-xs text-gray-500">{trans.date} · 共 {trans.items.length} 项</div>
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex items-center gap-4">
+                                                                <div className="text-right">
+                                                                    <div className={`font-bold text-lg ${trans.grandTotal >= 0 ? 'text-gray-800' : 'text-red-600'}`}>
+                                                                        ¥{trans.grandTotal.toFixed(2)}
+                                                                    </div>
+                                                                </div>
+                                                                <ChevronDown size={16} className="text-gray-400 transform group-open:rotate-180 transition-transform" />
+                                                            </div>
+                                                        </summary>
+                                                        <div className="border-t border-gray-100 p-4 bg-gray-50">
+                                                            <div className="bg-white border border-gray-200 rounded-lg overflow-hidden mb-4">
+                                                                <table className="w-full text-sm text-left">
+                                                                    <thead className="bg-gray-50 text-gray-500 border-b border-gray-100">
+                                                                        <tr>
+                                                                            <th className="px-4 py-2 font-medium">产品</th>
+                                                                            <th className="px-4 py-2 font-medium text-right">数量</th>
+                                                                            <th className="px-4 py-2 font-medium text-right">单价</th>
+                                                                            <th className="px-4 py-2 font-medium text-right">小计</th>
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody className="divide-y divide-gray-100">
+                                                                        {trans.items.map((item, idx) => (
+                                                                            <tr key={idx}>
+                                                                                <td className="px-4 py-2 text-gray-800">{item.name}</td>
+                                                                                <td className={`px-4 py-2 text-right ${item.quantity < 0 ? 'text-red-500 font-bold' : 'text-gray-600'}`}>{item.quantity}</td>
+                                                                                <td className="px-4 py-2 text-right text-gray-600">¥{item.price.toFixed(2)}</td>
+                                                                                <td className="px-4 py-2 text-right font-medium text-gray-800">¥{item.total.toFixed(2)}</td>
+                                                                            </tr>
+                                                                        ))}
+                                                                    </tbody>
+                                                                </table>
+                                                            </div>
+                                                            <div className="flex justify-end gap-3">
+                                                                <button
+                                                                    onClick={() => copyHistoryBillText(trans)}
+                                                                    className="flex items-center px-3 py-1.5 bg-white border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-50 transition"
+                                                                >
+                                                                    <Copy size={14} className="mr-1.5" /> 复制文本
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => deleteTransaction(trans.id)}
+                                                                    className="flex items-center px-3 py-1.5 bg-white border border-red-200 rounded text-xs text-red-500 hover:bg-red-50 transition"
+                                                                >
+                                                                    <Trash2 size={14} className="mr-1.5" /> 删除记录
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </details>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* --- 统计报表弹窗 --- */}
+                    {showStatsModal && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-30 backdrop-blur-sm">
+                            <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col relative">
+                                <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50 rounded-t-xl">
+                                    <h3 className="font-bold text-lg text-gray-800 flex items-center">
+                                        <BarChart className="mr-2 text-blue-600" size={20} />
+                                        统计报表
+                                    </h3>
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="month"
+                                            value={statsMonth}
+                                            onChange={(e) => setStatsMonth(e.target.value)}
+                                            className="text-sm border border-gray-300 rounded px-2 py-1 outline-none focus:border-blue-500"
+                                        />
+                                        <button
+                                            onClick={() => setShowStatsModal(false)}
+                                            className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-200 transition"
+                                        >
+                                            <X size={20} />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="p-6 flex-1 overflow-y-auto bg-gray-50">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        {/* 客户对账统计 */}
+                                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                                            <h4 className="font-bold text-gray-700 mb-4 pb-2 border-b border-gray-100 flex justify-between">
+                                                <span>客户对账表 ({statsMonth})</span>
+                                            </h4>
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full text-sm">
+                                                    <thead>
+                                                        <tr className="text-gray-500 border-b border-gray-100 text-left">
+                                                            <th className="pb-2">客户</th>
+                                                            <th className="pb-2 text-right">拿货额</th>
+                                                            <th className="pb-2 text-right">退款额</th>
+                                                            <th className="pb-2 text-right">净销售</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-gray-50">
+                                                        {Object.keys(statsData.customerStats).length === 0 ? (
+                                                            <tr><td colSpan="4" className="py-4 text-center text-gray-400">本月无记录</td></tr>
+                                                        ) : (
+                                                            Object.entries(statsData.customerStats).map(([name, data]) => (
+                                                                <tr key={name}>
+                                                                    <td className="py-2 font-medium">{name}</td>
+                                                                    <td className="py-2 text-right text-gray-600">¥{data.sales.toFixed(2)}</td>
+                                                                    <td className="py-2 text-right text-red-500">¥{data.returns.toFixed(2)}</td>
+                                                                    <td className="py-2 text-right font-bold text-blue-600">¥{data.net.toFixed(2)}</td>
+                                                                </tr>
+                                                            ))
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+
+                                        {/* 产品分析统计 */}
+                                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                                            <h4 className="font-bold text-gray-700 mb-4 pb-2 border-b border-gray-100">
+                                                产品销售排行 ({statsMonth})
+                                            </h4>
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full text-sm">
+                                                    <thead>
+                                                        <tr className="text-gray-500 border-b border-gray-100 text-left">
+                                                            <th className="pb-2">产品</th>
+                                                            <th className="pb-2 text-right">销出数量</th>
+                                                            <th className="pb-2 text-right">退回数量</th>
+                                                            <th className="pb-2 text-right">净金额</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-gray-50">
+                                                        {Object.keys(statsData.productStats).length === 0 ? (
+                                                            <tr><td colSpan="4" className="py-4 text-center text-gray-400">本月无记录</td></tr>
+                                                        ) : (
+                                                            Object.entries(statsData.productStats)
+                                                                .sort((a, b) => b[1].amount - a[1].amount)
+                                                                .slice(0, 10) // 只显示前10
+                                                                .map(([name, data]) => (
+                                                                    <tr key={name}>
+                                                                        <td className="py-2 font-medium truncate max-w-[100px]" title={name}>{name}</td>
+                                                                        <td className="py-2 text-right text-gray-600">{data.qtySold}</td>
+                                                                        <td className="py-2 text-right text-red-500">{data.qtyReturned > 0 ? data.qtyReturned : '-'}</td>
+                                                                        <td className="py-2 text-right font-bold text-gray-800">¥{data.amount.toFixed(0)}</td>
+                                                                    </tr>
+                                                                ))
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* --- 历史库管理弹窗 (保持原有逻辑) --- */}
+                    {showHistoryModal && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-30 backdrop-blur-sm">
+                            <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col relative">
+                                <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50 rounded-t-xl">
+                                    <h3 className="font-bold text-lg text-gray-800 flex items-center">
+                                        <HistoryIcon className="mr-2 text-blue-600" size={20} />
+                                        历史价格库管理
+                                    </h3>
+                                    <button
+                                        onClick={() => setShowHistoryModal(false)}
+                                        className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-200 transition"
+                                    >
+                                        <X size={20} />
+                                    </button>
+                                </div>
+
+                                <div className="px-4 pt-4 pb-2 bg-white flex-shrink-0 z-10">
+                                    <div className="bg-white border border-blue-100 rounded-xl shadow-sm overflow-hidden">
+                                        <div className="bg-blue-50 px-4 py-2 border-b border-blue-100 flex justify-between items-center">
+                                            <span className="text-sm font-bold text-blue-800 flex items-center whitespace-nowrap">
+                                                <Folder size={16} className="mr-2" /> 当前价格库
+                                            </span>
+                                            {!isCreatingLib && (
+                                                <button
+                                                    onClick={() => setIsCreatingLib(true)}
+                                                    className="text-xs bg-white text-blue-600 border border-blue-200 hover:bg-blue-600 hover:text-white px-2 py-1 rounded transition whitespace-nowrap flex-shrink-0 ml-2"
+                                                >
+                                                    + 新建库
+                                                </button>
+                                            )}
+                                        </div>
+                                        <div className="p-4">
+                                            {isCreatingLib ? (
+                                                <div className="flex items-center gap-2 animate-in fade-in duration-200">
+                                                    <input
+                                                        type="text"
+                                                        autoFocus
+                                                        placeholder="输入新库名称"
+                                                        value={newLibName}
+                                                        onChange={(e) => setNewLibName(e.target.value)}
+                                                        className="flex-1 border border-gray-300 rounded px-2 py-1.5 text-sm focus:border-blue-500 outline-none"
+                                                    />
+                                                    <button onClick={createLibrary} disabled={!newLibName.trim()} className="bg-blue-600 text-white px-3 py-1.5 rounded text-sm hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap flex-shrink-0">确定</button>
+                                                    <button onClick={() => setIsCreatingLib(false)} className="bg-gray-100 text-gray-600 px-3 py-1.5 rounded text-sm hover:bg-gray-200 whitespace-nowrap flex-shrink-0">取消</button>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center justify-between gap-3">
+                                                    <div className="relative flex-1">
+                                                        <select
+                                                            value={currentLibId}
+                                                            onChange={(e) => handleSwitchLibrary(e.target.value)}
+                                                            className="w-full appearance-none bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 pr-8 font-medium"
+                                                        >
+                                                            {libraries.map(lib => (
+                                                                <option key={lib.id} value={lib.id}>{lib.name} ({lib.data.length}项)</option>
+                                                            ))}
+                                                        </select>
+                                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+                                                            <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        onClick={() => deleteLibrary(currentLibId)}
+                                                        className="text-gray-400 hover:text-red-500 p-2 hover:bg-red-50 rounded-lg transition flex-shrink-0"
+                                                        title="删除当前库"
+                                                    >
+                                                        <Trash2 size={18} />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="px-4 pb-4 flex-1 overflow-y-auto flex flex-col">
+                                    <div className="flex space-x-2 bg-gray-100 p-1 rounded-lg w-fit mb-4 mt-2">
+                                        <button
+                                            onClick={() => setIsHistoryBulkMode(false)}
+                                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition flex items-center ${!isHistoryBulkMode ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+                                        >
+                                            <List size={14} className="mr-2" /> 列表 / 手动添加
+                                        </button>
+                                        <button
+                                            onClick={() => setIsHistoryBulkMode(true)}
+                                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition flex items-center ${isHistoryBulkMode ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+                                        >
+                                            <FileText size={14} className="mr-2" /> 批量导入价格
+                                        </button>
+                                    </div>
+
+                                    {!isHistoryBulkMode ? (
+                                        <>
+                                            <div className="mb-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                                <h4 className="text-sm font-bold text-gray-700 mb-2">手动添加单品</h4>
+                                                <div className="flex gap-2">
+                                                    <input
+                                                        type="text"
+                                                        placeholder="产品名称"
+                                                        value={newHistoryName}
+                                                        onChange={(e) => setNewHistoryName(e.target.value)}
+                                                        className="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm outline-none focus:border-blue-500"
+                                                    />
+                                                    <input
+                                                        type="number"
+                                                        placeholder="单价"
+                                                        value={newHistoryPrice}
+                                                        onChange={(e) => setNewHistoryPrice(e.target.value)}
+                                                        className="w-24 px-3 py-2 border border-gray-300 rounded-md text-sm outline-none focus:border-blue-500"
+                                                    />
+                                                    <button
+                                                        onClick={handleManualAddHistory}
+                                                        disabled={!newHistoryName.trim() || !newHistoryPrice}
+                                                        className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition"
+                                                    >
+                                                        保存
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {/* 搜索框 */}
+                                            <div className="relative mb-4">
+                                                <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
+                                                <input
+                                                    type="text"
+                                                    placeholder="搜索历史产品..."
+                                                    value={historySearchTerm}
+                                                    onChange={(e) => setHistorySearchTerm(e.target.value)}
+                                                    className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                                                />
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                {history.filter(item => item.name.toLowerCase().includes(historySearchTerm.toLowerCase())).length === 0 ? (
+                                                    <div className="text-center text-gray-400 py-8">
+                                                        {historySearchTerm ? '未找到相关产品' : `当前库 (${currentLibName}) 暂无数据`}
+                                                    </div>
+                                                ) : (
+                                                    history
+                                                        .filter(item => item.name.toLowerCase().includes(historySearchTerm.toLowerCase()))
+                                                        .map((item, idx) => (
+                                                            <div key={item.id} className="flex justify-between items-center p-3 border border-gray-100 rounded-lg hover:border-blue-200 hover:bg-blue-50 transition group">
+                                                                <span className="font-medium text-gray-700 flex-1">{item.name}</span>
+
+                                                                <div className="flex items-center space-x-3">
+                                                                    {editingHistoryId === item.id ? (
+                                                                        <div className="flex items-center space-x-2">
+                                                                            <span className="text-gray-400 text-xs">¥</span>
+                                                                            <input
+                                                                                type="number"
+                                                                                value={editingHistoryPrice}
+                                                                                onChange={(e) => setEditingHistoryPrice(e.target.value)}
+                                                                                className="w-20 px-2 py-1 border border-blue-300 rounded text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                                                                autoFocus
+                                                                            />
+                                                                            <button onClick={saveHistoryEdit} className="text-green-600 hover:bg-green-100 p-1 rounded">
+                                                                                <Check size={16} />
+                                                                            </button>
+                                                                            <button onClick={cancelHistoryEdit} className="text-gray-400 hover:bg-gray-100 p-1 rounded">
+                                                                                <X size={16} />
+                                                                            </button>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <>
+                                                                            <span className="font-bold text-blue-600">¥{item.price.toFixed(2)}</span>
+                                                                            <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                                <button
+                                                                                    onClick={() => startEditingHistory(item)}
+                                                                                    className="text-gray-400 hover:text-blue-500 p-1.5 hover:bg-blue-50 rounded"
+                                                                                    title="修改价格"
+                                                                                >
+                                                                                    <Edit2 size={14} />
+                                                                                </button>
+                                                                                <button
+                                                                                    onClick={() => {
+                                                                                        if (confirm(`确定要删除 "${item.name}" 的历史记录吗？`)) {
+                                                                                            setHistory(history.filter(h => h.name !== item.name));
+                                                                                        }
+                                                                                    }}
+                                                                                    className="text-gray-400 hover:text-red-500 p-1.5 hover:bg-red-50 rounded"
+                                                                                    title="删除"
+                                                                                >
+                                                                                    <Trash2 size={14} />
+                                                                                </button>
+                                                                            </div>
+                                                                        </>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        ))
+                                                )}
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="space-y-4">
+                                            {!showHistoryParsedPreview ? (
+                                                <>
+                                                    <div className="bg-orange-50 p-3 rounded-lg border border-orange-100 text-sm text-orange-800 mb-2">
+                                                        <p className="font-bold mb-1">批量导入到：{currentLibName}</p>
+                                                        <p>请粘贴包含“产品名”和“价格”的文本。格式如：<br />
+                                                            <code>Mac316 150</code> 或 <code>神仙水1200+雅诗兰黛800</code><br />
+                                                            <span className="text-xs opacity-75">* 系统会自动识别数字作为价格。</span>
+                                                        </p>
+                                                    </div>
+                                                    <textarea
+                                                        value={historyBulkText}
+                                                        onChange={(e) => setHistoryBulkText(e.target.value)}
+                                                        placeholder={`粘贴示例：\nMac316 150\n神仙水 1200\n雅诗兰黛 850`}
+                                                        className="w-full h-64 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm leading-relaxed"
+                                                    />
+                                                    <div className="flex justify-end">
+                                                        <button
+                                                            onClick={handleHistoryBulkParse}
+                                                            disabled={!historyBulkText.trim()}
+                                                            className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition flex items-center font-medium disabled:opacity-50"
+                                                        >
+                                                            下一步：解析价格 <ArrowRight size={16} className="ml-2" />
+                                                        </button>
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+                                                    <div className="flex justify-between items-center mb-3">
+                                                        <h3 className="font-bold text-gray-700">导入预览 ({historyParsedItems.length}项)</h3>
+                                                        <button onClick={() => setShowHistoryParsedPreview(false)} className="text-sm text-blue-600 hover:underline">
+                                                            返回编辑
+                                                        </button>
+                                                    </div>
+
+                                                    <div className="border border-gray-200 rounded-lg overflow-hidden max-h-96 overflow-y-auto mb-4">
+                                                        <table className="w-full text-sm text-left">
+                                                            <thead className="bg-gray-50 text-gray-500 sticky top-0">
+                                                                <tr>
+                                                                    <th className="px-4 py-2">产品名称</th>
+                                                                    <th className="px-4 py-2 w-24 text-right">识别价格</th>
+                                                                    <th className="px-4 py-2 w-10"></th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody className="divide-y divide-gray-100">
+                                                                {historyParsedItems.map((item, idx) => (
+                                                                    <tr key={idx} className="hover:bg-blue-50">
+                                                                        <td className="px-4 py-2">
+                                                                            <input
+                                                                                type="text"
+                                                                                value={item.name}
+                                                                                onChange={(e) => {
+                                                                                    const newItems = [...historyParsedItems];
+                                                                                    newItems[idx].name = e.target.value;
+                                                                                    setHistoryParsedItems(newItems);
+                                                                                }}
+                                                                                className="w-full bg-transparent border-none focus:ring-0 p-0 font-medium text-gray-800"
+                                                                            />
+                                                                        </td>
+                                                                        <td className="px-4 py-2 text-right">
+                                                                            <input
+                                                                                id={`history-import-price-${idx}`}
+                                                                                type="number"
+                                                                                value={item.price}
+                                                                                onChange={(e) => {
+                                                                                    const newItems = [...historyParsedItems];
+                                                                                    newItems[idx].price = e.target.value;
+                                                                                    setHistoryParsedItems(newItems);
+                                                                                }}
+                                                                                onKeyDown={(e) => {
+                                                                                    if (e.key === 'Enter') {
+                                                                                        e.preventDefault();
+                                                                                        const nextInput = document.getElementById(`history-import-price-${idx + 1}`);
+                                                                                        if (nextInput) nextInput.focus();
+                                                                                    } else {
+                                                                                        // 使用相同的导航逻辑
+                                                                                        handleTableKeyDown(e, idx, 'history-import-price', historyParsedItems.length, '');
+                                                                                    }
+                                                                                }}
+                                                                                className="w-full bg-transparent border-b border-transparent focus:border-blue-500 focus:ring-0 p-0 text-right text-blue-600 font-bold"
+                                                                                placeholder="0"
+                                                                            />
+                                                                        </td>
+                                                                        <td className="px-4 py-2 text-center">
+                                                                            <button
+                                                                                onClick={() => setHistoryParsedItems(historyParsedItems.filter((_, i) => i !== idx))}
+                                                                                className="text-gray-400 hover:text-red-500"
+                                                                            >
+                                                                                <Trash2 size={14} />
+                                                                            </button>
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+
+                                                    <button
+                                                        onClick={confirmHistoryBulkImport}
+                                                        className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 shadow-md font-bold transition flex justify-center items-center"
+                                                    >
+                                                        <Save size={18} className="mr-2" /> 确认保存到“{currentLibName}”
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="p-4 border-t border-gray-200 flex justify-between items-center bg-gray-50 rounded-b-xl">
+                                    <button
+                                        onClick={() => setShowClearConfirm(true)}
+                                        disabled={history.length === 0}
+                                        className="text-red-500 hover:text-red-700 hover:bg-red-50 px-3 py-2 rounded-lg text-sm font-medium flex items-center transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <Trash2 size={16} className="mr-1.5" /> 清空当前库数据
+                                    </button>
+
+                                    <button
+                                        onClick={() => setShowHistoryModal(false)}
+                                        className="px-6 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition font-medium shadow-sm"
+                                    >
+                                        关闭
+                                    </button>
+                                </div>
+
+                                {/* 二次确认弹窗覆盖层 */}
+                                {showClearConfirm && (
+                                    <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/60 backdrop-blur-sm rounded-xl">
+                                        <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 w-80 text-center transform scale-100 animate-in zoom-in-95 duration-200">
+                                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
+                                                <AlertCircle size={24} />
+                                            </div>
+                                            <h3 className="font-bold text-lg text-gray-900 mb-2">确认清空？</h3>
+                                            <p className="text-sm text-gray-500 mb-6 leading-relaxed">
+                                                您即将清空 <span className="font-bold text-gray-800">{currentLibName}</span> 中的所有数据。<br />
+                                                此操作<span className="text-red-600 font-medium">无法恢复</span>。
+                                            </p>
+                                            <div className="flex space-x-3">
+                                                <button
+                                                    onClick={() => setShowClearConfirm(false)}
+                                                    className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-medium transition"
+                                                >
+                                                    取消
+                                                </button>
+                                                <button
+                                                    onClick={performClearHistory}
+                                                    className="flex-1 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-700 font-medium shadow-lg shadow-red-200 transition"
+                                                >
+                                                    确认清空
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                            </div>
+                        </div>
+                    )}
+
+                    {/* --- 草稿箱弹窗 (NEW) --- */}
+                    {showDraftCenter && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-30 backdrop-blur-sm">
+                            <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col relative">
+                                <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50 rounded-t-xl">
+                                    <h3 className="font-bold text-lg text-gray-800 flex items-center">
+                                        <Archive className="mr-2 text-blue-600" size={20} />
+                                        草稿中心 (待处理账单)
+                                    </h3>
+                                    <button
+                                        onClick={() => setShowDraftCenter(false)}
+                                        className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-200 transition"
+                                    >
+                                        <X size={20} />
+                                    </button>
+                                </div>
+                                <div className="p-6 overflow-y-auto bg-gray-50">
+                                    <div className="grid grid-cols-1 gap-4">
+                                        {(() => {
+                                            // 直接从 LocalStorage 扫描所有潜在草稿 Key，确保万无一失
+                                            const allKeys = Object.keys(localStorage);
+                                            const draftIds = new Set();
+                                            allKeys.forEach(key => {
+                                                if (key.startsWith('bill_draft_')) draftIds.add(key.replace('bill_draft_', ''));
+                                                if (key.startsWith('parsed_draft_')) draftIds.add(key.replace('parsed_draft_', ''));
+                                            });
+
+                                            const uniqueIds = Array.from(draftIds);
+                                            if (uniqueIds.length === 0) return null;
+
+                                            return uniqueIds.map(id => {
+                                                const idStr = String(id);
+                                                const lib = libraries.find(l => String(l.id) === idStr);
+                                                const libName = lib ? lib.name : `未知库 (${idStr})`;
+
+                                                const draftKey = `bill_draft_${idStr}`;
+                                                const parsedKey = `parsed_draft_${idStr}`;
+
+                                                let dData = [];
+                                                let pData = [];
+                                                try {
+                                                    const d = localStorage.getItem(draftKey);
+                                                    const p = localStorage.getItem(parsedKey);
+                                                    if (d) dData = JSON.parse(d);
+                                                    if (p) pData = JSON.parse(p);
+                                                } catch (e) { console.error(e); }
+
+                                                const vD = Array.isArray(dData) ? dData : [];
+                                                const vP = Array.isArray(pData) ? pData : [];
+
+                                                if (vD.length === 0 && vP.length === 0) return null;
+
+                                                const t = vD.reduce((s, i) => s + (Number(i?.total || 0)), 0);
+                                                const pT = vP.reduce((s, i) => s + (Number(i?.price || 0) * (Number(i?.quantity || 1))), 0);
+
+                                                return (
+                                                    <div
+                                                        key={idStr}
+                                                        onClick={() => {
+                                                            handleSwitchLibrary(idStr);
+                                                            setShowDraftCenter(false);
+                                                        }}
+                                                        className={`bg-white p-4 rounded-xl border-2 cursor-pointer transition hover:shadow-md ${idStr === String(currentLibId) ? 'border-blue-500 bg-blue-50/30' : 'border-gray-100'}`}
+                                                    >
+                                                        <div className="flex justify-between items-start mb-2">
+                                                            <div className="flex items-center">
+                                                                <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mr-3 font-bold">
+                                                                    {libName[0]}
+                                                                </div>
+                                                                <div>
+                                                                    <h4 className="font-bold text-gray-800">{libName}</h4>
+                                                                    <p className="text-xs text-gray-500">点击加载并编辑</p>
+                                                                </div>
+                                                            </div>
+                                                            <div className="text-right">
+                                                                <div className="text-lg font-bold text-blue-600">¥{(t + pT).toFixed(2)}</div>
+                                                                <div className="text-xs text-gray-400">草稿金额</div>
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex gap-4 mt-3 pt-3 border-t border-gray-100">
+                                                            {vD.length > 0 && (
+                                                                <div className="flex items-center text-sm text-gray-600">
+                                                                    <List size={14} className="mr-1 text-blue-500" />
+                                                                    已入账: <span className="font-bold ml-1 text-gray-800">{vD.length}</span>
+                                                                </div>
+                                                            )}
+                                                            {vP.length > 0 && (
+                                                                <div className="flex items-center text-sm text-gray-600">
+                                                                    <FileText size={14} className="mr-1 text-orange-500" />
+                                                                    处理中: <span className="font-bold ml-1 text-gray-800">{vP.length}</span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            });
+                                        })()}
+
+                                        {(() => {
+                                            const allKeys = Object.keys(localStorage);
+                                            const hasAny = allKeys.some(k => k.startsWith('bill_draft_') || k.startsWith('parsed_draft_'));
+                                            if (!hasAny) {
+                                                return (
+                                                    <div className="text-center py-12 text-gray-400 col-span-full">
+                                                        <Archive size={48} className="mx-auto mb-4 opacity-20" />
+                                                        <p>没有发现任何草稿</p>
+                                                    </div>
+                                                );
+                                            }
+                                            return null;
+                                        })()}
+                                    </div>
+                                </div>
+                                <div className="p-4 border-t border-gray-200 bg-white rounded-b-xl text-center">
+                                    <button
+                                        onClick={() => setShowDraftCenter(false)}
+                                        className="px-12 py-2.5 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-medium transition"
+                                    >
+                                        返回
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 数据中心弹窗 (迁移与备份) */}
+                    {showDataCenter && (
+                        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+                            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-in">
+                                <div className="p-6 bg-blue-600 text-white flex justify-between items-center">
+                                    <div className="flex items-center gap-3">
+                                        <Share2 size={24} />
+                                        <div>
+                                            <h3 className="text-lg font-bold">数据同步中心</h3>
+                                            <p className="text-xs text-blue-100 italic">在手机和电脑之间无缝迁移数据</p>
+                                        </div>
+                                    </div>
+                                    <button onClick={() => setShowDataCenter(false)} className="hover:rotate-90 transition p-1">
+                                        <X size={24} />
+                                    </button>
+                                </div>
+                                <div className="p-8 space-y-6">
+                                    <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 text-sm text-blue-700 leading-relaxed">
+                                        <div className="font-bold flex items-center mb-1">
+                                            <AlertCircle size={14} className="mr-1" /> 使用说明:
+                                        </div>
+                                        1. 在旧设备点击【备份数据】下载文件。<br />
+                                        2. 在新设备（如手机）点击【恢复数据】上传该文件。<br />
+                                        3. 建议定期备份以防数据丢失。
+                                    </div>
+
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <button
+                                            onClick={exportData}
+                                            className="group flex items-center justify-between p-4 bg-gray-50 hover:bg-blue-600 hover:text-white rounded-xl border border-gray-100 transition duration-300"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm group-hover:bg-blue-500">
+                                                    <CloudDownload size={20} className="text-blue-600 group-hover:text-white" />
+                                                </div>
+                                                <div className="text-left">
+                                                    <div className="font-bold">备份数据</div>
+                                                    <div className="text-xs opacity-60">下载当前所有客户及历史数据</div>
+                                                </div>
+                                            </div>
+                                            <ChevronRight size={18} className="opacity-40" />
+                                        </button>
+
+                                        <label className="group relative flex items-center justify-between p-4 bg-gray-50 hover:bg-green-600 hover:text-white rounded-xl border border-gray-100 transition duration-300 cursor-pointer">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm group-hover:bg-green-500">
+                                                    <CloudUpload size={20} className="text-green-600 group-hover:text-white" />
+                                                </div>
+                                                <div className="text-left">
+                                                    <div className="font-bold">恢复数据</div>
+                                                    <div className="text-xs opacity-60">从备份文件恢复数据 (覆盖当前)</div>
+                                                </div>
+                                            </div>
+                                            <ChevronRight size={18} className="opacity-40" />
+                                            <input type="file" accept=".json" onChange={importData} className="hidden" />
+                                        </label>
+                                    </div>
+
+                                    {/* 云端自动同步组件 (NEW) */}
+                                    <div className="pt-4 border-t border-gray-100">
+                                        <div className="flex items-center justify-between mb-4">
+                                            <div className="flex items-center gap-2">
+                                                <RefreshCw size={18} className={syncStatus === 'syncing' ? 'animate-spin text-blue-500' : 'text-gray-400'} />
+                                                <span className="font-bold text-gray-700">全自动云同步 (Supabase)</span>
+                                            </div>
+                                            <label className="relative inline-flex items-center cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isSyncEnabled}
+                                                    onChange={(e) => {
+                                                        const enabled = e.target.checked;
+                                                        setIsSyncEnabled(enabled);
+                                                        localStorage.setItem('bill_sync_enabled', enabled);
+                                                        if (enabled) {
+                                                            showToastMsg("云同步已开启");
+                                                            handleCloudSync('pull'); // 开启时尝试拉取
+                                                        }
+                                                    }}
+                                                    className="sr-only peer"
+                                                />
+                                                <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                            </label>
+                                        </div>
+
+                                        {isSyncEnabled ? (
+                                            <div className="space-y-3 animate-in fade-in duration-300">
+                                                <div className="text-xs text-gray-500 mb-2 flex justify-between items-center">
+                                                    <span>状态: {
+                                                        syncStatus === 'syncing' ? '同步中...' :
+                                                            syncStatus === 'success' ? '同步成功' :
+                                                                syncStatus === 'error' ? '同步失败' : '待命'
+                                                    }</span>
+                                                    {lastSyncTime && <span>上次同步: {lastSyncTime}</span>}
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <input
+                                                        type="password"
+                                                        placeholder="Supabase API URL"
+                                                        value={supabaseUrl}
+                                                        onChange={(e) => {
+                                                            setSupabaseUrl(e.target.value);
+                                                            localStorage.setItem('bill_supabase_url', e.target.value);
+                                                        }}
+                                                        className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:ring-1 focus:ring-blue-500 outline-none"
+                                                    />
+                                                    <input
+                                                        type="password"
+                                                        placeholder="Supabase Anon Key"
+                                                        value={supabaseKey}
+                                                        onChange={(e) => {
+                                                            setSupabaseKey(e.target.value);
+                                                            localStorage.setItem('bill_supabase_key', e.target.value);
+                                                        }}
+                                                        className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:ring-1 focus:ring-blue-500 outline-none"
+                                                    />
+                                                </div>
+                                                <button
+                                                    onClick={() => handleCloudSync('manual')}
+                                                    disabled={syncStatus === 'syncing' || !supabaseUrl || !supabaseKey}
+                                                    className="w-full py-2 bg-gray-100 hover:bg-blue-50 text-blue-600 text-xs font-bold rounded-lg transition disabled:opacity-50"
+                                                >
+                                                    立即手动同步 (双向)
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <p className="text-[10px] text-gray-400 italic">开启后，可实现 PC 和手机之间的数据实时自动互传，不再需要手动导文件。</p>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="p-4 border-t border-gray-200 bg-gray-50 text-center">
+                                    <button
+                                        onClick={() => setShowDataCenter(false)}
+                                        className="text-gray-500 hover:text-gray-800 text-sm font-medium"
+                                    >
+                                        取消并返回
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<SmartBillCalculator />);
+    </script>
+</body>
+
+</html>
